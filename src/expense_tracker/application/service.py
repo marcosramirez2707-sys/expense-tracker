@@ -17,6 +17,7 @@ from expense_tracker.domain.validators import (
     parse_amount,
     parse_date,
     parse_month,
+    parse_warn_threshold,
     validate_date_range,
 )
 
@@ -109,9 +110,18 @@ class ExpenseService:
             amount=amount,
         )
 
-    def monthly_summary(self, month_raw: str) -> MonthlySummary:
-        """Compute per-category spending, budget, remaining amount, and total spent."""
+    def monthly_summary(
+        self,
+        month_raw: str,
+        warn_threshold_raw: str | Decimal | None = None,
+    ) -> MonthlySummary:
+        """Compute per-category spending, budget, remaining amount, and optional alert status."""
         month = parse_month(month_raw, field_name="month")
+        warn_threshold = (
+            parse_warn_threshold(warn_threshold_raw)
+            if warn_threshold_raw is not None
+            else None
+        )
         month_expenses = self.list_expenses(month_raw=month)
         budgets = self._repository.get_budgets_for_month(month)
 
@@ -129,12 +139,23 @@ class ExpenseService:
             spent = spent_by_category.get(cat, _ZERO)
             budget = budgets.get(cat)
             remaining = (budget - spent) if budget is not None else None
+            status: str | None = None
+            if warn_threshold is not None:
+                if budget is None:
+                    status = "-"
+                elif spent > budget:
+                    status = "EXCEEDED"
+                elif (spent * Decimal("100")) >= (budget * warn_threshold):
+                    status = "WARNING"
+                else:
+                    status = "OK"
             summaries.append(
                 CategorySummary(
                     category=cat,
                     spent=spent,
                     budget=budget,
                     remaining=remaining,
+                    status=status,
                 )
             )
 
@@ -142,6 +163,7 @@ class ExpenseService:
             month=month,
             categories=summaries,
             total_spent=total_spent,
+            warn_threshold=warn_threshold,
         )
 
     def export_expenses(
