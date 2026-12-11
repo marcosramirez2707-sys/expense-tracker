@@ -26,3 +26,40 @@ This log records real technical findings, edge cases caught during verification,
 ### Known Limitations (v1.0.0)
 - **Concurrency:** `JsonExpenseRepository` uses atomic `os.replace()` writes to prevent partial/torn files, but does not acquire cross-process file locks (appropriate for single-user CLI; concurrent writers would require OS locking or SQLite).
 - **Edit/Delete:** Out of scope for `v1.0.0` per `requirements.md` Section 6.
+
+---
+
+## v1.1.0 Post-Release Change (`feature/budget-alerts`)
+
+### Scope
+Added optional `--warn-threshold <pct>` flag (`0.01`–`100`) to `summary --month <YYYY-MM>` so users can flag categories approaching or exceeding their monthly budget without breaking the default `v1.0.0` 4-column output.
+
+### Diff Summary (`v1.0.0..release/v1.1.0`)
+```text
+ README.md                                  |  3 +-
+ pyproject.toml                             |  2 +-
+ src/expense_tracker/__init__.py            |  2 +-
+ src/expense_tracker/application/service.py | 26 +++++++++-
+ src/expense_tracker/domain/models.py       |  2 +
+ src/expense_tracker/domain/validators.py   | 10 ++++
+ src/expense_tracker/infrastructure/cli.py  | 51 +++++++++++++++-----
+ tests/test_cli_acceptance.py               | 77 ++++++++++++++++++++++++++++++
+ tests/test_service.py                      | 22 +++++++++
+ tests/test_validators.py                   | 20 ++++++++
+```
+
+### Manual CLI Verification
+```text
+$ python -m expense_tracker summary --month 2026-03 --warn-threshold 80
+Monthly Summary: 2026-03
+CATEGORY   SPENT  BUDGET  REMAINING  STATUS
+---------  -----  ------  ---------  --------
+food       85.00  100.00      15.00  WARNING
+leisure    10.00  100.00      90.00  OK
+transport  20.00   15.00      -5.00  EXCEEDED
+Total spent: 115.00
+```
+
+### Automated Verification
+- Local `.venv` (`Python 3.13.14`): **90 passed**.
+- Docker `python:3.12-slim` (`docker run --rm --entrypoint pytest expense-tracker -v`): **90 passed**.
