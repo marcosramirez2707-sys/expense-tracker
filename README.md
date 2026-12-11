@@ -30,10 +30,11 @@ python -m expense_tracker list
 python -m expense_tracker list --category FOOD --from 2026-03-08 --to 2026-03-15
 python -m expense_tracker list --month 2026-03
 
-# Set monthly budgets and inspect summary
+# Set monthly budgets and inspect summary (optional --warn-threshold alerts)
 python -m expense_tracker set-budget --month 2026-03 --category food --amount 100.00
 python -m expense_tracker set-budget --month 2026-03 --category transport --amount 15.00
 python -m expense_tracker summary --month 2026-03
+python -m expense_tracker summary --month 2026-03 --warn-threshold 80
 
 # Export and import CSV (atomic validation on import)
 python -m expense_tracker export --output ./out.csv

@@ -95,3 +95,25 @@ def test_summary_empty_month(expense_service: ExpenseService) -> None:
     summary = expense_service.monthly_summary("2026-04")
     assert summary.categories == []
     assert summary.total_spent == Decimal("0.00")
+
+
+def test_summary_with_warn_threshold_flags_categories(
+    expense_service: ExpenseService,
+) -> None:
+    expense_service.add_expense("2026-03-01", "food", "80.00", "Groceries")
+    expense_service.add_expense("2026-03-02", "transport", "30.00", "Pass")
+    expense_service.add_expense("2026-03-03", "leisure", "20.00", "Cinema")
+    expense_service.add_expense("2026-03-04", "books", "15.00", "Novel")
+
+    expense_service.set_budget("2026-03", "food", "100.00")       # 80% -> WARNING
+    expense_service.set_budget("2026-03", "transport", "25.00")  # 120% -> EXCEEDED
+    expense_service.set_budget("2026-03", "leisure", "100.00")   # 20% -> OK
+
+    summary = expense_service.monthly_summary("2026-03", warn_threshold_raw="80")
+    by_cat = {c.category: c for c in summary.categories}
+
+    assert summary.warn_threshold == Decimal("80.00")
+    assert by_cat["food"].status == "WARNING"
+    assert by_cat["transport"].status == "EXCEEDED"
+    assert by_cat["leisure"].status == "OK"
+    assert by_cat["books"].status == "-"

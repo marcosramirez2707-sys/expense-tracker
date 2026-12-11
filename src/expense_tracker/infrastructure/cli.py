@@ -87,6 +87,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_data_file_arg(summary_parser, dest="sub_data_file")
     summary_parser.add_argument("--month", required=True, help="Target month (YYYY-MM).")
+    summary_parser.add_argument(
+        "--warn-threshold",
+        dest="warn_threshold",
+        default=None,
+        help="Flag categories at or above this percentage of budget (0.01-100).",
+    )
 
     # export
     export_parser = subparsers.add_parser(
@@ -156,27 +162,45 @@ def _format_summary(summary: MonthlySummary) -> str:
         lines.append(f"Total spent: {format_money(summary.total_spent)}")
         return "\n".join(lines)
 
-    rows = [
-        (
-            c.category,
-            format_money(c.spent),
-            format_money(c.budget) if c.budget is not None else "N/A",
-            format_money(c.remaining) if c.remaining is not None else "N/A",
-        )
-        for c in summary.categories
-    ]
-    headers = ("CATEGORY", "SPENT", "BUDGET", "REMAINING")
+    show_status = summary.warn_threshold is not None
+    if show_status:
+        rows = [
+            (
+                c.category,
+                format_money(c.spent),
+                format_money(c.budget) if c.budget is not None else "N/A",
+                format_money(c.remaining) if c.remaining is not None else "N/A",
+                c.status or "-",
+            )
+            for c in summary.categories
+        ]
+        headers: tuple[str, ...] = ("CATEGORY", "SPENT", "BUDGET", "REMAINING", "STATUS")
+    else:
+        rows = [
+            (
+                c.category,
+                format_money(c.spent),
+                format_money(c.budget) if c.budget is not None else "N/A",
+                format_money(c.remaining) if c.remaining is not None else "N/A",
+            )
+            for c in summary.categories
+        ]
+        headers = ("CATEGORY", "SPENT", "BUDGET", "REMAINING")
+
     widths = [
         max(len(headers[i]), *(len(r[i]) for r in rows)) for i in range(len(headers))
     ]
 
     def fmt_row(cols: tuple[str, ...]) -> str:
-        return (
+        base = (
             f"{cols[0]:<{widths[0]}}  "
             f"{cols[1]:>{widths[1]}}  "
             f"{cols[2]:>{widths[2]}}  "
             f"{cols[3]:>{widths[3]}}"
         )
+        if show_status:
+            return f"{base}  {cols[4]:<{widths[4]}}"
+        return base
 
     lines.append(fmt_row(headers))
     lines.append("  ".join("-" * w for w in widths))
@@ -235,7 +259,10 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "summary":
-            summary = service.monthly_summary(month_raw=args.month)
+            summary = service.monthly_summary(
+                month_raw=args.month,
+                warn_threshold_raw=args.warn_threshold,
+            )
             print(_format_summary(summary))
             return 0
 

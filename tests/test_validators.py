@@ -12,6 +12,7 @@ from expense_tracker.domain.validators import (
     parse_amount,
     parse_date,
     parse_month,
+    parse_warn_threshold,
     validate_date_range,
 )
 
@@ -146,3 +147,22 @@ def test_validate_date_range() -> None:
 
     with pytest.raises(ValidationError):
         validate_date_range(date(2026, 3, 31), date(2026, 3, 1))
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("80", Decimal("80.00")),
+        ("99.5", Decimal("99.50")),
+        ("100", Decimal("100.00")),
+        ("0.01", Decimal("0.01")),
+    ],
+)
+def test_parse_warn_threshold_valid(raw: str, expected: Decimal) -> None:
+    assert parse_warn_threshold(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["0", "-10", "100.01", "150", "abc", ""])
+def test_parse_warn_threshold_invalid(raw: str) -> None:
+    with pytest.raises(ValidationError):
+        parse_warn_threshold(raw)
