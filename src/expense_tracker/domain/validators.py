@@ -112,3 +112,13 @@ def validate_date_range(date_from: date | None, date_to: date | None) -> None:
 def format_money(amount: Decimal) -> str:
     """Format a Decimal monetary amount consistently to 2 decimal places."""
     return f"{amount.quantize(_TWO_PLACES):.2f}"
+
+
+def parse_warn_threshold(raw: str | Decimal) -> Decimal:
+    """Parse a budget warning threshold percentage in (0, 100] with up to 2 decimals."""
+    value = parse_amount(raw, field_name="warn-threshold")
+    if value > Decimal("100"):
+        raise ValidationError(
+            f"Invalid warn-threshold '{raw}': must be between 0.01 and 100."
+        )
+    return value

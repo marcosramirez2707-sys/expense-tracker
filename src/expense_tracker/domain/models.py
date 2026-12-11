@@ -43,6 +43,7 @@ class CategorySummary:
     spent: Decimal
     budget: Decimal | None
     remaining: Decimal | None
+    status: str | None = None
 
 
 @dataclass(frozen=True)
@@ -52,3 +53,4 @@ class MonthlySummary:
     month: str
     categories: list[CategorySummary]
     total_spent: Decimal
+    warn_threshold: Decimal | None = None

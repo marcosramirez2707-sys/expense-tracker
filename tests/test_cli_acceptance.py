@@ -238,3 +238,80 @@ def test_ac06_reject_malformed_csv_atomically(tmp_path: Path) -> None:
     assert "Traceback" not in res.stderr
     assert not data_file.exists()
 
+
+def test_summary_warn_threshold_cli(tmp_path: Path) -> None:
+    data_file = tmp_path / "alerts.json"
+    base = ["--data-file", str(data_file)]
+
+    assert (
+        run_module_cli(
+            base
+            + [
+                "add",
+                "--date",
+                "2026-03-10",
+                "--category",
+                "food",
+                "--amount",
+                "85.00",
+                "--description",
+                "Groceries",
+            ]
+        ).returncode
+        == 0
+    )
+    assert (
+        run_module_cli(
+            base
+            + [
+                "add",
+                "--date",
+                "2026-03-11",
+                "--category",
+                "transport",
+                "--amount",
+                "20.00",
+                "--description",
+                "Bus card",
+            ]
+        ).returncode
+        == 0
+    )
+    assert (
+        run_module_cli(
+            base
+            + ["set-budget", "--month", "2026-03", "--category", "food", "--amount", "100.00"]
+        ).returncode
+        == 0
+    )
+    assert (
+        run_module_cli(
+            base
+            + [
+                "set-budget",
+                "--month",
+                "2026-03",
+                "--category",
+                "transport",
+                "--amount",
+                "15.00",
+            ]
+        ).returncode
+        == 0
+    )
+
+    res = run_module_cli(
+        base + ["summary", "--month", "2026-03", "--warn-threshold", "80"]
+    )
+    assert res.returncode == 0, res.stderr
+    assert "STATUS" in res.stdout
+    assert "WARNING" in res.stdout
+    assert "EXCEEDED" in res.stdout
+
+    bad = run_module_cli(
+        base + ["summary", "--month", "2026-03", "--warn-threshold", "150"]
+    )
+    assert bad.returncode == 1
+    assert "Error:" in bad.stderr
+    assert "Traceback" not in bad.stderr
+
