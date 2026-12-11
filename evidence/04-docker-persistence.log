@@ -1,0 +1,16 @@
+>>> AC-07 (1/3) Container #1 adds expense to named volume expense_data
+$ docker run --rm -v expense_data:/data expense-tracker add --date 2026-03-10 --category food --amount 12.50 --description Docker test
+Added expense #1: 2026-03-10 | food | 12.50 | Docker test
+[exit_code=0]
+
+>>> AC-07 (2/3) Container #2 (brand new instance) lists expenses from expense_data
+$ docker run --rm -v expense_data:/data expense-tracker list
+ID  DATE        CATEGORY  AMOUNT  DESCRIPTION
+--  ----------  --------  ------  -----------
+ 1  2026-03-10  food       12.50  Docker test
+[exit_code=0]
+
+>>> AC-07 (3/3) Verify volume exists and inspect mount
+$ docker volume inspect expense_data --format {{.Name}} -> {{.Mountpoint}}
+expense_data -> /var/lib/docker/volumes/expense_data/_data
+[exit_code=0]
