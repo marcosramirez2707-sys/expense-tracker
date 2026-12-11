@@ -157,3 +157,84 @@ def test_cli_argument_error_exits_with_code_2() -> None:
     res = run_module_cli(["add", "--date", "2026-03-10"])
     assert res.returncode == 2
     assert "Traceback" not in res.stderr
+
+
+def test_ac05_export_and_import_valid_csv(tmp_path: Path) -> None:
+    src_data = tmp_path / "source.json"
+    dst_data = tmp_path / "other.json"
+    out_csv = tmp_path / "out.csv"
+
+    assert (
+        run_module_cli(
+            [
+                "--data-file",
+                str(src_data),
+                "add",
+                "--date",
+                "2026-03-10",
+                "--category",
+                " Food ",
+                "--amount",
+                "12.50",
+                "--description",
+                "Campus lunch",
+            ]
+        ).returncode
+        == 0
+    )
+    assert (
+        run_module_cli(
+            [
+                "--data-file",
+                str(src_data),
+                "add",
+                "--date",
+                "2026-03-05",
+                "--category",
+                "transport",
+                "--amount",
+                "20",
+                "--description",
+                "Bus card",
+            ]
+        ).returncode
+        == 0
+    )
+
+    r_exp = run_module_cli(
+        ["--data-file", str(src_data), "export", "--output", str(out_csv)]
+    )
+    assert r_exp.returncode == 0, r_exp.stderr
+    csv_lines = out_csv.read_text(encoding="utf-8").splitlines()
+    assert csv_lines[0] == "id,date,category,amount,description"
+    assert len(csv_lines) == 3
+
+    r_imp = run_module_cli(
+        ["--data-file", str(dst_data), "import", "--input", str(out_csv)]
+    )
+    assert r_imp.returncode == 0, r_imp.stderr
+
+    r_list = run_module_cli(["--data-file", str(dst_data), "list"])
+    assert r_list.returncode == 0, r_list.stderr
+    assert "Bus card" in r_list.stdout
+    assert "Campus lunch" in r_list.stdout
+
+
+def test_ac06_reject_malformed_csv_atomically(tmp_path: Path) -> None:
+    data_file = tmp_path / "expenses.json"
+    bad_csv = tmp_path / "bad.csv"
+    bad_csv.write_text(
+        "date,category,amount,description\n"
+        "2026-03-12,food,9.50,Valid row\n"
+        "2026-03-99,food,-3.00,Invalid row\n",
+        encoding="utf-8",
+    )
+
+    res = run_module_cli(
+        ["--data-file", str(data_file), "import", "--input", str(bad_csv)]
+    )
+    assert res.returncode == 1
+    assert "Row 3" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert not data_file.exists()
+

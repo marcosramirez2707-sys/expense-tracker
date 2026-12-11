@@ -10,6 +10,7 @@ from expense_tracker.application.service import ExpenseService
 from expense_tracker.domain.errors import DomainError
 from expense_tracker.domain.models import Expense, MonthlySummary
 from expense_tracker.domain.validators import format_money
+from expense_tracker.infrastructure.csv_serializer import CsvExpenseSerializer
 from expense_tracker.infrastructure.json_repository import JsonExpenseRepository
 
 DEFAULT_DATA_FILE = Path("./data/expenses.json")
@@ -86,6 +87,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_data_file_arg(summary_parser, dest="sub_data_file")
     summary_parser.add_argument("--month", required=True, help="Target month (YYYY-MM).")
+
+    # export
+    export_parser = subparsers.add_parser(
+        "export", help="Export expenses to a CSV file with optional filters."
+    )
+    _add_data_file_arg(export_parser, dest="sub_data_file")
+    export_parser.add_argument("--output", required=True, help="Destination CSV file path.")
+    export_parser.add_argument("--category", default=None, help="Filter by category.")
+    export_parser.add_argument("--month", default=None, help="Filter by month (YYYY-MM).")
+    export_parser.add_argument(
+        "--from", dest="date_from", default=None, help="Start date inclusive (YYYY-MM-DD)."
+    )
+    export_parser.add_argument(
+        "--to", dest="date_to", default=None, help="End date inclusive (YYYY-MM-DD)."
+    )
+
+    # import
+    import_parser = subparsers.add_parser(
+        "import", help="Atomically import expenses from a CSV file."
+    )
+    _add_data_file_arg(import_parser, dest="sub_data_file")
+    import_parser.add_argument("--input", required=True, help="Source CSV file path.")
 
     return parser
 
@@ -173,7 +196,8 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
     chosen_data_file = args.sub_data_file or args.global_data_file
     data_path = resolve_data_file(chosen_data_file)
     repo = JsonExpenseRepository(data_path)
-    service = ExpenseService(repository=repo)
+    serializer = CsvExpenseSerializer()
+    service = ExpenseService(repository=repo, serializer=serializer)
 
     try:
         if args.command == "add":
@@ -213,6 +237,22 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
         if args.command == "summary":
             summary = service.monthly_summary(month_raw=args.month)
             print(_format_summary(summary))
+            return 0
+
+        if args.command == "export":
+            count = service.export_expenses(
+                output_path=Path(args.output),
+                category_raw=args.category,
+                month_raw=args.month,
+                date_from_raw=args.date_from,
+                date_to_raw=args.date_to,
+            )
+            print(f"Exported {count} expense(s) to {args.output}")
+            return 0
+
+        if args.command == "import":
+            imported = service.import_expenses(input_path=Path(args.input))
+            print(f"Imported {len(imported)} expense(s) from {args.input}")
             return 0
 
         print(f"Error: unknown command '{args.command}'.", file=sys.stderr)
