@@ -1,0 +1,159 @@
+"""End-to-end CLI acceptance tests (AC-01 through AC-04 + error handling)."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def run_module_cli(
+    args: list[str],
+    *,
+    env_override: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    repo_root = Path(__file__).resolve().parents[1]
+    existing_pythonpath = env.get("PYTHONPATH", "")
+    src_path = str(repo_root / "src")
+    env["PYTHONPATH"] = (
+        f"{src_path}{os.pathsep}{existing_pythonpath}" if existing_pythonpath else src_path
+    )
+    if env_override:
+        env.update(env_override)
+    return subprocess.run(
+        [sys.executable, "-m", "expense_tracker", *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+
+def test_ac01_ac02_ac04_end_to_end_flow(tmp_path: Path) -> None:
+    data_file = tmp_path / "expenses.json"
+    env = {"EXPENSE_DATA_PATH": str(data_file)}
+
+    # AC-01: Add expenses and list them sorted by date asc
+    r1 = run_module_cli(
+        [
+            "add",
+            "--date",
+            "2026-03-10",
+            "--category",
+            " Food ",
+            "--amount",
+            "12.50",
+            "--description",
+            "Campus lunch",
+        ],
+        env_override=env,
+    )
+    assert r1.returncode == 0, r1.stderr
+
+    r2 = run_module_cli(
+        [
+            "add",
+            "--date",
+            "2026-03-05",
+            "--category",
+            "transport",
+            "--amount",
+            "20",
+            "--description",
+            "Bus card",
+        ],
+        env_override=env,
+    )
+    assert r2.returncode == 0, r2.stderr
+
+    r_list = run_module_cli(["list"], env_override=env)
+    assert r_list.returncode == 0, r_list.stderr
+    lines = r_list.stdout.splitlines()
+    idx_bus = next(i for i, line in enumerate(lines) if "Bus card" in line)
+    idx_lunch = next(i for i, line in enumerate(lines) if "Campus lunch" in line)
+    assert idx_bus < idx_lunch
+    assert "20.00" in lines[idx_bus]
+    assert "12.50" in lines[idx_lunch]
+    assert "food" in lines[idx_lunch]
+
+    # AC-02: Set budgets and view monthly summary
+    b1 = run_module_cli(
+        ["set-budget", "--month", "2026-03", "--category", "food", "--amount", "100.00"],
+        env_override=env,
+    )
+    b2 = run_module_cli(
+        [
+            "set-budget",
+            "--month",
+            "2026-03",
+            "--category",
+            "transport",
+            "--amount",
+            "15.00",
+        ],
+        env_override=env,
+    )
+    assert b1.returncode == 0 and b2.returncode == 0
+
+    r_sum = run_module_cli(["summary", "--month", "2026-03"], env_override=env)
+    assert r_sum.returncode == 0, r_sum.stderr
+    assert "food" in r_sum.stdout and "87.50" in r_sum.stdout
+    assert "transport" in r_sum.stdout and "-5.00" in r_sum.stdout
+    assert "Total spent: 32.50" in r_sum.stdout
+
+    # AC-04: Filter expenses by category and date range
+    r_filt = run_module_cli(
+        [
+            "list",
+            "--category",
+            "FOOD",
+            "--from",
+            "2026-03-08",
+            "--to",
+            "2026-03-15",
+        ],
+        env_override=env,
+    )
+    assert r_filt.returncode == 0, r_filt.stderr
+    assert "Campus lunch" in r_filt.stdout
+    assert "Bus card" not in r_filt.stdout
+
+
+def test_ac03_reject_invalid_expense_input(tmp_path: Path) -> None:
+    data_file = tmp_path / "expenses.json"
+    res = run_module_cli(
+        [
+            "--data-file",
+            str(data_file),
+            "add",
+            "--date",
+            "2026-02-30",
+            "--category",
+            "food",
+            "--amount",
+            "-10",
+            "--description",
+            "Bad",
+        ]
+    )
+    assert res.returncode == 1
+    assert "Error:" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert not data_file.exists()
+
+
+def test_corrupted_storage_cli_exits_cleanly_with_code_1(tmp_path: Path) -> None:
+    data_file = tmp_path / "broken.json"
+    data_file.write_text("{broken", encoding="utf-8")
+
+    res = run_module_cli(["--data-file", str(data_file), "list"])
+    assert res.returncode == 1
+    assert "Error:" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert data_file.read_text(encoding="utf-8") == "{broken"
+
+
+def test_cli_argument_error_exits_with_code_2() -> None:
+    res = run_module_cli(["add", "--date", "2026-03-10"])
+    assert res.returncode == 2
+    assert "Traceback" not in res.stderr
