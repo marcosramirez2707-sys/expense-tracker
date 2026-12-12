@@ -10,6 +10,9 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _AMOUNT_RE = re.compile(r"^\d+(?:\.\d{1,2})?$")
 _TWO_PLACES = Decimal("0.01")
+# Upper bound for amounts and budgets (REQ-01, REQ-04). It keeps every value and sum far
+# below Decimal's default 28-digit precision, so quantize() and totals stay exact.
+MAX_AMOUNT = Decimal("999999999.99")
 
 
 def parse_date(raw: str, field_name: str = "date") -> date:
@@ -42,7 +45,21 @@ def parse_month(raw: str, field_name: str = "month") -> str:
 
 
 def parse_amount(raw: str | Decimal, field_name: str = "amount") -> Decimal:
-    """Parse and validate a positive monetary amount with at most 2 decimal places."""
+    """Parse and validate a positive monetary amount (max 2 decimals, max MAX_AMOUNT)."""
+    value = _parse_positive_decimal(raw, field_name)
+    if value > MAX_AMOUNT:
+        raise ValidationError(
+            f"Invalid {field_name} '{raw}': must not exceed {MAX_AMOUNT}."
+        )
+    return value.quantize(_TWO_PLACES)
+
+
+def _parse_positive_decimal(raw: str | Decimal, field_name: str) -> Decimal:
+    """Parse a positive decimal with at most 2 decimal places, without range limits.
+
+    The value is returned unquantized: callers check their upper bound first, because
+    quantize() raises decimal.InvalidOperation for values with more than 28 digits.
+    """
     if isinstance(raw, bool) or isinstance(raw, float):
         raise ValidationError(
             f"Invalid {field_name}: floating-point values are not permitted; use string or Decimal."
@@ -78,7 +95,7 @@ def parse_amount(raw: str | Decimal, field_name: str = "amount") -> Decimal:
         raise ValidationError(
             f"Invalid {field_name} '{raw}': must be greater than zero."
         )
-    return value.quantize(_TWO_PLACES)
+    return value
 
 
 def normalize_category(raw: str) -> str:
@@ -116,9 +133,9 @@ def format_money(amount: Decimal) -> str:
 
 def parse_warn_threshold(raw: str | Decimal) -> Decimal:
     """Parse a budget warning threshold percentage in (0, 100] with up to 2 decimals."""
-    value = parse_amount(raw, field_name="warn-threshold")
+    value = _parse_positive_decimal(raw, field_name="warn-threshold")
     if value > Decimal("100"):
         raise ValidationError(
             f"Invalid warn-threshold '{raw}': must be between 0.01 and 100."
         )
-    return value
+    return value.quantize(_TWO_PLACES)
