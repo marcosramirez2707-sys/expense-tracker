@@ -63,3 +63,14 @@ Total spent: 115.00
 ### Automated Verification
 - Local `.venv` (`Python 3.13.14`): **90 passed**.
 - Docker `python:3.12-slim` (`docker run --rm --entrypoint pytest expense-tracker -v`): **90 passed**.
+
+---
+
+## v1.1.1 Hotfix (`hotfix/1.1.1`, from `main`)
+
+Independent review of `v1.1.0` found released defects that the 90 generated tests did not cover: a `decimal.InvalidOperation` traceback for very large amounts (REQ-09/REQ-10), silent data loss when a CSV has an unclosed quote (REQ-08), uncaught `csv.Error` and `RecursionError` tracebacks (REQ-09/REQ-11), shifted CSV row numbers after blank lines, non-reproducible local README commands, and the `--warn-threshold` change missing from `requirements.md`. Details, before/after outputs and the correction: `evidence/07-independent-review-hotfix.md`.
+
+- Regression tests written first: **12 failed, 93 passed** against the `v1.1.0` code.
+- After the fix: **105 passed** locally and inside Docker.
+- These code changes were prepared outside the Antigravity session by another AI assistant (Claude) and checked by us on Windows; `07` records who did what and why.
+
