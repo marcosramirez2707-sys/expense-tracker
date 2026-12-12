@@ -14,18 +14,19 @@
 
 | ID | Requirement |
 |---|---|
-| **REQ-01** | **Add expense:** Record an expense with `date` (`YYYY-MM-DD`), `category`, `amount` (positive decimal with up to 2 decimal places), and `description` (non-empty string). Assign a unique sequential integer `id` automatically. |
+| **REQ-01** | **Add expense:** Record an expense with `date` (`YYYY-MM-DD`), `category`, `amount` (positive decimal with up to 2 decimal places, maximum `999999999.99`), and `description` (non-empty string). Assign a unique sequential integer `id` automatically. |
 | **REQ-02** | **Category normalization:** Trim surrounding whitespace from categories and normalize to lowercase so `"Food"`, `" food "`, and `"FOOD"` map to the same category (`"food"`). |
 | **REQ-03** | **Filter and list expenses:** List stored expenses sorted by `date` ascending (tie-broken by `id` ascending). Support optional filters: `--category <name>`, `--month <YYYY-MM>`, `--from <YYYY-MM-DD>`, and `--to <YYYY-MM-DD>`. Filters may be combined. |
-| **REQ-04** | **Set monthly budget:** Set or update a monthly budget for a given `month` (`YYYY-MM`) and `category` with a positive decimal `amount` (up to 2 decimal places). Setting a budget for an existing `(month, category)` pair replaces the previous value. |
+| **REQ-04** | **Set monthly budget:** Set or update a monthly budget for a given `month` (`YYYY-MM`) and `category` with a positive decimal `amount` (up to 2 decimal places, maximum `999999999.99`). Setting a budget for an existing `(month, category)` pair replaces the previous value. |
 | **REQ-05** | **Show totals and remaining budget:** Provide a `summary --month <YYYY-MM>` command that displays, for each category with expenses or a budget in that month: total spent, monthly budget (or `N/A` if unset), and remaining budget (`budget - spent`, negative if exceeded), plus the overall monthly total spent. |
 | **REQ-06** | **Local persistence:** Persist expenses and budgets in a local JSON file. The storage path must be configurable via `--data-file <path>` (highest priority), `EXPENSE_DATA_PATH` environment variable, or default `./data/expenses.json`. Create parent directories automatically if missing. |
 | **REQ-07** | **CSV export:** Export expenses to a CSV file (`export --output <path>`) with header `id,date,category,amount,description`. Support the same optional filters as `list` (`--category`, `--month`, `--from`, `--to`). |
-| **REQ-08** | **CSV import (atomic):** Import expenses from a CSV file (`import --input <path>`) with required columns `date,category,amount,description` (any `id` column is ignored and new IDs are assigned). Validate every row before saving: if **any** row is invalid or the header is malformed, reject the entire import without modifying stored data and report the exact failing row number(s). |
+| **REQ-08** | **CSV import (atomic):** Import expenses from a CSV file (`import --input <path>`) with required columns `date,category,amount,description` (any `id` column is ignored and new IDs are assigned). Validate every row before saving: if **any** row is invalid, the header is malformed, or the CSV syntax is malformed (e.g., an unclosed quote), reject the entire import without modifying stored data and report the exact failing row number(s) as file line numbers (header = line 1). |
 | **REQ-09** | **Input validation & CLI error handling:** Reject invalid inputs with a clear, human-readable message on `stderr` and a non-zero exit code (`1` for domain/validation/IO errors, `2` for CLI argument errors). Never expose raw Python tracebacks for expected user errors. |
 | **REQ-10** | **Monetary precision:** Represent and compute all monetary values with `decimal.Decimal` (never binary `float`), formatting outputs consistently to 2 decimal places (e.g., `12.50`). |
 | **REQ-11** | **Corrupted storage handling:** If the JSON data file is malformed or unreadable, fail cleanly with a descriptive error on `stderr` and exit code `1` without overwriting the corrupted file. |
 | **REQ-12** | **Docker packaging:** Provide a `Dockerfile` (`python:3.12-slim`) and exact `README.md` commands to build the image, run CLI commands with a mounted volume for persistence, and run `pytest -v` inside the container. |
+| **REQ-13** | **Budget alert threshold** *(v1.1.0 change)*: `summary --month <YYYY-MM> --warn-threshold <pct>` accepts a percentage from `0.01` to `100` (up to 2 decimal places) and adds a `STATUS` column per category: `EXCEEDED` if spent > budget, `WARNING` if spent >= `pct`% of the budget, `OK` otherwise, and `-` if the category has no budget. Without the flag, the 4-column output of REQ-05 is unchanged. |
 
 ---
 
@@ -35,11 +36,12 @@
 |---|---|---|
 | `date` | `2026-03-15`, `2024-02-29` (leap year) | `2026-02-30`, `15-03-2026`, `2026/03/15`, `""`, `not-a-date` |
 | `month` | `2026-03`, `2026-12` | `2026-13`, `2026-00`, `2026-3`, `03-2026`, `""` |
-| `amount` | `0.01`, `15`, `42.5`, `1200.99` | `0`, `-5.00`, `12.345` (>2 decimals), `NaN`, `inf`, `abc`, `""` |
+| `amount` | `0.01`, `15`, `42.5`, `1200.99`, `999999999.99` | `0`, `-5.00`, `12.345` (>2 decimals), `NaN`, `inf`, `abc`, `""`, `1000000000` (> maximum), `99999999999999999999999999999` |
+| `--warn-threshold` | `80`, `99.5`, `100`, `0.01` | `0`, `-10`, `100.01`, `150`, `abc`, `""` |
 | `category` | `food`, `  Transport `, `rent-home` | `""`, `"   "` (whitespace only) |
 | `description` | `Lunch at campus`, `Monthly bus pass` | `""`, `"   "` (whitespace only) |
 | Date range (`--from` / `--to`) | `--from 2026-03-01 --to 2026-03-31` | `--from 2026-03-31 --to 2026-03-01` (`from > to`) |
-| CSV file (`import`) | UTF-8 CSV with header `date,category,amount,description` and valid rows | Missing file, empty file, missing required column, row with negative amount or bad date, extra/missing columns |
+| CSV file (`import`) | UTF-8 CSV with header `date,category,amount,description` and valid rows (quoted fields, including quoted line breaks, are allowed) | Missing file, empty file, missing required column, row with negative amount or bad date, extra/missing columns, malformed CSV syntax (unclosed quote, text after a closing quote) |
 | JSON storage file | Valid JSON matching schema or non-existent file (starts empty) | Truncated/invalid JSON, wrong root type (e.g., JSON list instead of object) |
 
 ---
@@ -106,6 +108,32 @@ docker run --rm -v expense_data:/data expense-tracker list
 ```
 - **Expected:** Second container (new container instance) prints the `"Docker test"` expense created by the first container.
 
+### AC-08 — Budget alert threshold (REQ-13) *(v1.1.0)*
+Given AC-01 and AC-02 data, plus:
+```bash
+python -m expense_tracker add --date 2026-03-20 --category food --amount 72.50 --description "Groceries"
+python -m expense_tracker summary --month 2026-03 --warn-threshold 80
+```
+- **Expected:** Exit code `0`. Output has a `STATUS` column: `food` (spent `85.00` of `100.00`) is `WARNING`; `transport` (spent `20.00` of `15.00`) is `EXCEEDED`. `--warn-threshold 150` fails with exit code `1`.
+
+### AC-09 — Reject an amount above the maximum without a traceback (REQ-01, REQ-09) *(v1.1.1)*
+```bash
+python -m expense_tracker add --date 2026-03-10 --category food --amount 99999999999999999999999999999 --description "Typo"
+```
+- **Expected:** Exit code `1`, `stderr` says the amount must not exceed `999999999.99`, no Python traceback, no record written.
+
+### AC-10 — Reject malformed CSV syntax atomically (REQ-08, REQ-09) *(v1.1.1)*
+Given `unclosed.csv` (the quote opened on line 2 is never closed):
+```csv
+date,category,amount,description
+2026-03-01,food,1.00,"Lunch
+2026-03-02,food,2.00,Dinner
+```
+```bash
+python -m expense_tracker import --input unclosed.csv
+```
+- **Expected:** Exit code `1`, `stderr` reports malformed CSV near line 2, and no rows are saved.
+
 ---
 
 ## 5. Persistence Format
@@ -142,3 +170,13 @@ Out of scope for release `v1.0.0`:
 - User accounts, authentication, or cloud sync.
 - Editing or deleting individual expenses (unless added as a later change).
 - Recurring/scheduled expenses or external SQL database servers.
+
+---
+
+## 7. Revision History
+
+| Version | Change |
+|---|---|
+| `v1.0.0` | Initial specification: REQ-01 to REQ-12, AC-01 to AC-07. |
+| `v1.1.0` | Post-release change `feature/budget-alerts`: `summary --warn-threshold`. It was released without updating this file; REQ-13 and AC-08 were documented retroactively in `v1.1.1`. |
+| `v1.1.1` | Hotfix after independent review (`evidence/07-independent-review-hotfix.md`): maximum amount `999999999.99` (REQ-01, REQ-04), malformed CSV syntax rejected and errors reported by file line number (REQ-08), AC-09 and AC-10 added. |
