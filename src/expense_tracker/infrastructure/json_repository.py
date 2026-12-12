@@ -51,6 +51,10 @@ class JsonExpenseRepository:
             raise StorageError(
                 f"Corrupted JSON storage file '{self._data_file}': {exc.msg} (line {exc.lineno}, col {exc.colno})."
             ) from exc
+        except RecursionError as exc:
+            raise StorageError(
+                f"Corrupted JSON storage file '{self._data_file}': nesting is too deep to load."
+            ) from exc
 
         if not isinstance(payload, dict):
             raise StorageError(

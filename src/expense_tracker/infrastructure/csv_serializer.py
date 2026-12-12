@@ -53,9 +53,12 @@ class CsvExpenseSerializer:
         if not source.is_file():
             raise ImportErrorData(f"CSV input path is not a file: '{source}'.")
 
+        last_line = 0  # physical line of the last record read without a CSV syntax error
         try:
             with source.open("r", encoding="utf-8-sig", newline="") as handle:
-                reader = csv.DictReader(handle)
+                # strict=True rejects malformed CSV syntax (e.g. an unclosed quote). Without
+                # it, the csv module silently merges the following lines into one field.
+                reader = csv.DictReader(handle, strict=True)
                 if reader.fieldnames is None:
                     raise ImportErrorData(
                         f"CSV file '{source}' is empty or missing a header row."
@@ -80,11 +83,15 @@ class CsvExpenseSerializer:
                     )
 
                 reader.fieldnames = cleaned_headers
+                last_line = reader.line_num
 
                 parsed: list[tuple[date, str, Decimal, str]] = []
                 row_errors: list[str] = []
 
-                for row_num, row in enumerate(reader, start=2):
+                for row in reader:
+                    # Physical line number (header = 1), so blank lines do not shift it.
+                    # For a quoted multi-line field it is the line where the record ends.
+                    row_num = last_line = reader.line_num
                     if None in row:
                         row_errors.append(
                             f"Row {row_num}: too many columns (expected {len(cleaned_headers)})."
@@ -140,6 +147,11 @@ class CsvExpenseSerializer:
                     )
 
                 return parsed
+        except csv.Error as exc:
+            raise ImportErrorData(
+                "CSV import aborted; no records were saved: malformed CSV in "
+                f"'{source}' near line {last_line + 1}: {exc}."
+            ) from exc
         except UnicodeDecodeError as exc:
             raise ImportErrorData(
                 f"CSV file '{source}' is not valid UTF-8: {exc}"
