@@ -63,6 +63,10 @@ def test_bulk_add_assigns_sequential_ids(tmp_path: Path) -> None:
         '{"next_id": 1, "expenses": "not-a-list", "budgets": {}}',
         '{"next_id": 1, "expenses": [], "budgets": []}',
         '{"next_id": 2, "expenses": [{"id": 1, "date": "bad", "category": "food", "amount": "10.00", "description": "x"}], "budgets": {}}',
+        pytest.param(
+            '{"next_id": 2, "expenses": [{"id": 1, "date": "2026-03-10", "category": "food", "amount": "1234567890123456789012345678901", "description": "x"}], "budgets": {}}',
+            id="amount-above-maximum",  # raised decimal.InvalidOperation in v1.1.0
+        ),
     ],
 )
 def test_corrupted_storage_raises_without_overwriting(
@@ -77,3 +81,17 @@ def test_corrupted_storage_raises_without_overwriting(
 
     # Must not overwrite or modify the corrupted file (REQ-11)
     assert data_file.read_text(encoding="utf-8") == bad_content
+
+
+# --- v1.1.1 hotfix regression test (evidence/07-independent-review-hotfix.md, D4) ---
+
+
+def test_deeply_nested_json_is_reported_as_corrupted(tmp_path: Path) -> None:
+    # v1.1.0 let RecursionError escape from json.loads as a traceback.
+    data_file = tmp_path / "nested.json"
+    content = "[" * 100_000 + "]" * 100_000
+    data_file.write_text(content, encoding="utf-8")
+
+    with pytest.raises(StorageError, match="nesting"):
+        JsonExpenseRepository(data_file).list_expenses()
+    assert data_file.read_text(encoding="utf-8") == content

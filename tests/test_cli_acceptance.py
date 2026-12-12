@@ -315,3 +315,48 @@ def test_summary_warn_threshold_cli(tmp_path: Path) -> None:
     assert "Error:" in bad.stderr
     assert "Traceback" not in bad.stderr
 
+
+
+# --- v1.1.1 hotfix acceptance tests (AC-09, AC-10) ---
+
+
+def test_ac09_huge_amount_is_rejected_without_traceback(tmp_path: Path) -> None:
+    data_file = tmp_path / "expenses.json"
+    res = run_module_cli(
+        [
+            "--data-file",
+            str(data_file),
+            "add",
+            "--date",
+            "2026-03-10",
+            "--category",
+            "food",
+            "--amount",
+            "99999999999999999999999999999",
+            "--description",
+            "Typo",
+        ]
+    )
+    assert res.returncode == 1
+    assert "must not exceed 999999999.99" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert not data_file.exists()
+
+
+def test_ac10_csv_with_unclosed_quote_is_rejected_atomically(tmp_path: Path) -> None:
+    data_file = tmp_path / "expenses.json"
+    bad_csv = tmp_path / "unclosed_quote.csv"
+    bad_csv.write_text(
+        "date,category,amount,description\n"
+        '2026-03-01,food,1.00,"Lunch\n'
+        "2026-03-02,food,2.00,Dinner\n",
+        encoding="utf-8",
+        newline="",
+    )
+    res = run_module_cli(
+        ["--data-file", str(data_file), "import", "--input", str(bad_csv)]
+    )
+    assert res.returncode == 1
+    assert "malformed CSV" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert not data_file.exists()

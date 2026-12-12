@@ -117,3 +117,14 @@ def test_summary_with_warn_threshold_flags_categories(
     assert by_cat["transport"].status == "EXCEEDED"
     assert by_cat["leisure"].status == "OK"
     assert by_cat["books"].status == "-"
+
+
+def test_summary_stays_exact_at_maximum_amounts(expense_service: ExpenseService) -> None:
+    # v1.1.1: the amount cap keeps every sum far below Decimal's 28-digit precision.
+    expense_service.add_expense("2026-03-01", "rent", "999999999.99", "Max 1")
+    expense_service.add_expense("2026-03-02", "rent", "999999999.99", "Max 2")
+    expense_service.set_budget("2026-03", "rent", "999999999.99")
+
+    summary = expense_service.monthly_summary("2026-03")
+    assert summary.total_spent == Decimal("1999999999.98")
+    assert summary.categories[0].remaining == Decimal("-999999999.99")

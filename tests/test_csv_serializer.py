@@ -77,3 +77,72 @@ def test_parse_reports_exact_failing_row_numbers_and_column_mismatches(
     msg = str(exc_info.value)
     assert "Row 3:" in msg
     assert "Row 4:" in msg
+
+
+# --- v1.1.1 hotfix regression tests (evidence/07-independent-review-hotfix.md, D2-D3) ---
+
+
+def test_parse_rejects_unclosed_quote_instead_of_swallowing_rows(tmp_path: Path) -> None:
+    # v1.1.0 accepted this file as ONE expense whose description contained the next two rows.
+    bad_csv = tmp_path / "unclosed_quote.csv"
+    bad_csv.write_text(
+        "date,category,amount,description\n"
+        '2026-03-01,food,1.00,"Lunch\n'
+        "2026-03-02,food,2.00,Dinner\n"
+        "2026-03-03,food,3.00,Snack\n",
+        encoding="utf-8",
+        newline="",
+    )
+    with pytest.raises(ImportErrorData, match="malformed CSV"):
+        CsvExpenseSerializer().parse_expenses(bad_csv)
+
+
+def test_parse_rejects_text_after_closing_quote(tmp_path: Path) -> None:
+    bad_csv = tmp_path / "text_after_quote.csv"
+    bad_csv.write_text(
+        'date,category,amount,description\n2026-03-01,food,1.00,"Lunch"x\n',
+        encoding="utf-8",
+        newline="",
+    )
+    with pytest.raises(ImportErrorData, match="malformed CSV .* near line 2"):
+        CsvExpenseSerializer().parse_expenses(bad_csv)
+
+
+def test_parse_reports_oversized_field_without_traceback(tmp_path: Path) -> None:
+    # v1.1.0 let csv.Error ("field larger than field limit") escape as a traceback.
+    bad_csv = tmp_path / "oversized_field.csv"
+    bad_csv.write_text(
+        "date,category,amount,description\n2026-03-01,food,1.00," + "x" * 200_000 + "\n",
+        encoding="utf-8",
+        newline="",
+    )
+    with pytest.raises(ImportErrorData, match="malformed CSV"):
+        CsvExpenseSerializer().parse_expenses(bad_csv)
+
+
+def test_row_numbers_are_physical_line_numbers_with_blank_lines(tmp_path: Path) -> None:
+    # v1.1.0 counted records, so the invalid row on line 4 was reported as "Row 3".
+    bad_csv = tmp_path / "blank_line.csv"
+    bad_csv.write_text(
+        "date,category,amount,description\n"
+        "2026-03-01,food,1.00,ok\n"
+        "\n"
+        "2026-03-99,food,1.00,bad\n",
+        encoding="utf-8",
+        newline="",
+    )
+    with pytest.raises(ImportErrorData) as exc_info:
+        CsvExpenseSerializer().parse_expenses(bad_csv)
+    assert "Row 4:" in str(exc_info.value)
+
+
+def test_quoted_multiline_description_is_still_accepted(tmp_path: Path) -> None:
+    ok_csv = tmp_path / "multiline.csv"
+    ok_csv.write_text(
+        'date,category,amount,description\n2026-03-01,food,1.00,"Two\nlines"\n',
+        encoding="utf-8",
+        newline="",
+    )
+    assert CsvExpenseSerializer().parse_expenses(ok_csv) == [
+        (date(2026, 3, 1), "food", Decimal("1.00"), "Two\nlines")
+    ]

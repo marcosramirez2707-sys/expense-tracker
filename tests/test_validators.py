@@ -162,7 +162,30 @@ def test_parse_warn_threshold_valid(raw: str, expected: Decimal) -> None:
     assert parse_warn_threshold(raw) == expected
 
 
-@pytest.mark.parametrize("raw", ["0", "-10", "100.01", "150", "abc", ""])
+@pytest.mark.parametrize(
+    "raw",
+    ["0", "-10", "100.01", "150", "abc", "", "99999999999999999999999999999"],
+)
 def test_parse_warn_threshold_invalid(raw: str) -> None:
     with pytest.raises(ValidationError):
         parse_warn_threshold(raw)
+
+
+# --- v1.1.1 hotfix regression tests (evidence/07-independent-review-hotfix.md, D1) ---
+
+
+def test_parse_amount_accepts_maximum() -> None:
+    assert parse_amount("999999999.99") == Decimal("999999999.99")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "1000000000",  # one cent above the maximum
+        "99999999999999999999999999999",  # raised decimal.InvalidOperation in v1.1.0
+        Decimal("1E+30"),
+    ],
+)
+def test_parse_amount_rejects_values_above_maximum(raw: str | Decimal) -> None:
+    with pytest.raises(ValidationError, match="must not exceed 999999999.99"):
+        parse_amount(raw)
