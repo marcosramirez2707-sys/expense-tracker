@@ -1,3 +1,274 @@
+=== v1.1.1 LOCAL - run by us on Windows, Python 3.14.0, 2026-12-12 18:18 ===
+The "Local Setup" commands of README.md, in a new virtual environment created in a temporary folder:
+
+$ pip install -r requirements-dev.txt
+[exit_code=0]
+
+$ pip install -e .
+[exit_code=0]
+
+$ python -m expense_tracker --help
+usage: expense_tracker [-h] [--data-file GLOBAL_DATA_FILE]
+                       {add,list,set-budget,summary,export,import} ...
+
+Track personal expenses, set monthly budgets, and exchange CSV records.
+
+positional arguments:
+  {add,list,set-budget,summary,export,import}
+    add                 Record a new expense.
+    list                List expenses with optional filters.
+    set-budget          Set or update a monthly budget for a category.
+    summary             Show monthly spending totals and remaining budgets.
+    export              Export expenses to a CSV file with optional filters.
+    import              Atomically import expenses from a CSV file.
+
+options:
+  -h, --help            show this help message and exit
+  --data-file GLOBAL_DATA_FILE
+                        Path to the JSON storage file (overrides
+                        EXPENSE_DATA_PATH).
+[exit_code=0]
+
+$ pytest -v
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Amand\AppData\Local\Temp\et-venv-57260618\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Amand\Desktop\HABILIDADES PROFESIONALES PARA INGENIEROS\expense-tracker
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 105 items
+
+tests/test_cli_acceptance.py::test_ac01_ac02_ac04_end_to_end_flow PASSED [  0%]
+tests/test_cli_acceptance.py::test_ac03_reject_invalid_expense_input PASSED [  1%]
+tests/test_cli_acceptance.py::test_corrupted_storage_cli_exits_cleanly_with_code_1 PASSED [  2%]
+tests/test_cli_acceptance.py::test_cli_argument_error_exits_with_code_2 PASSED [  3%]
+tests/test_cli_acceptance.py::test_ac05_export_and_import_valid_csv PASSED [  4%]
+tests/test_cli_acceptance.py::test_ac06_reject_malformed_csv_atomically PASSED [  5%]
+tests/test_cli_acceptance.py::test_summary_warn_threshold_cli PASSED     [  6%]
+tests/test_cli_acceptance.py::test_ac09_huge_amount_is_rejected_without_traceback PASSED [  7%]
+tests/test_cli_acceptance.py::test_ac10_csv_with_unclosed_quote_is_rejected_atomically PASSED [  8%]
+tests/test_csv_serializer.py::test_export_and_parse_roundtrip_ignores_id PASSED [  9%]
+tests/test_csv_serializer.py::test_parse_missing_or_empty_file_raises PASSED [ 10%]
+tests/test_csv_serializer.py::test_parse_rejects_bad_headers PASSED      [ 11%]
+tests/test_csv_serializer.py::test_parse_reports_exact_failing_row_numbers_and_column_mismatches PASSED [ 12%]
+tests/test_csv_serializer.py::test_parse_rejects_unclosed_quote_instead_of_swallowing_rows PASSED [ 13%]
+tests/test_csv_serializer.py::test_parse_rejects_text_after_closing_quote PASSED [ 14%]
+tests/test_csv_serializer.py::test_parse_reports_oversized_field_without_traceback PASSED [ 15%]
+tests/test_csv_serializer.py::test_row_numbers_are_physical_line_numbers_with_blank_lines PASSED [ 16%]
+tests/test_csv_serializer.py::test_quoted_multiline_description_is_still_accepted PASSED [ 17%]
+tests/test_json_repository.py::test_creates_parent_directories_and_persists_across_reloads PASSED [ 18%]
+tests/test_json_repository.py::test_bulk_add_assigns_sequential_ids PASSED [ 19%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{not valid json] PASSED [ 20%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[[]] PASSED [ 20%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{"next_id": "one", "expenses": [], "budgets": {}}] PASSED [ 21%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{"next_id": 1, "expenses": "not-a-list", "budgets": {}}] PASSED [ 22%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{"next_id": 1, "expenses": [], "budgets": []}] PASSED [ 23%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[bad_content5] PASSED [ 24%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[amount-above-maximum] PASSED [ 25%]
+tests/test_json_repository.py::test_deeply_nested_json_is_reported_as_corrupted PASSED [ 26%]
+tests/test_service.py::test_add_and_list_sorted_by_date_then_id PASSED   [ 27%]
+tests/test_service.py::test_list_combined_filters PASSED                 [ 28%]
+tests/test_service.py::test_list_rejects_inverted_date_range PASSED      [ 29%]
+tests/test_service.py::test_set_budget_replaces_existing_and_summary_calculates_remaining PASSED [ 30%]
+tests/test_service.py::test_summary_empty_month PASSED                   [ 31%]
+tests/test_service.py::test_summary_with_warn_threshold_flags_categories PASSED [ 32%]
+tests/test_service.py::test_summary_stays_exact_at_maximum_amounts PASSED [ 33%]
+tests/test_validators.py::test_parse_date_valid[2026-03-15-expected0] PASSED [ 34%]
+tests/test_validators.py::test_parse_date_valid[2024-02-29-expected1] PASSED [ 35%]
+tests/test_validators.py::test_parse_date_valid[  2026-01-01  -expected2] PASSED [ 36%]
+tests/test_validators.py::test_parse_date_invalid[2026-02-30] PASSED     [ 37%]
+tests/test_validators.py::test_parse_date_invalid[2025-02-29] PASSED     [ 38%]
+tests/test_validators.py::test_parse_date_invalid[15-03-2026] PASSED     [ 39%]
+tests/test_validators.py::test_parse_date_invalid[2026/03/15] PASSED     [ 40%]
+tests/test_validators.py::test_parse_date_invalid[2026-3-5] PASSED       [ 40%]
+tests/test_validators.py::test_parse_date_invalid[] PASSED               [ 41%]
+tests/test_validators.py::test_parse_date_invalid[   ] PASSED            [ 42%]
+tests/test_validators.py::test_parse_date_invalid[not-a-date] PASSED     [ 43%]
+tests/test_validators.py::test_parse_month_valid[2026-03] PASSED         [ 44%]
+tests/test_validators.py::test_parse_month_valid[2026-12] PASSED         [ 45%]
+tests/test_validators.py::test_parse_month_valid[ 2026-01 ] PASSED       [ 46%]
+tests/test_validators.py::test_parse_month_invalid[2026-13] PASSED       [ 47%]
+tests/test_validators.py::test_parse_month_invalid[2026-00] PASSED       [ 48%]
+tests/test_validators.py::test_parse_month_invalid[2026-3] PASSED        [ 49%]
+tests/test_validators.py::test_parse_month_invalid[03-2026] PASSED       [ 50%]
+tests/test_validators.py::test_parse_month_invalid[2026/03] PASSED       [ 51%]
+tests/test_validators.py::test_parse_month_invalid[] PASSED              [ 52%]
+tests/test_validators.py::test_parse_month_invalid[   ] PASSED           [ 53%]
+tests/test_validators.py::test_parse_amount_valid[0.01-expected0] PASSED [ 54%]
+tests/test_validators.py::test_parse_amount_valid[15-expected1] PASSED   [ 55%]
+tests/test_validators.py::test_parse_amount_valid[42.5-expected2] PASSED [ 56%]
+tests/test_validators.py::test_parse_amount_valid[1200.99-expected3] PASSED [ 57%]
+tests/test_validators.py::test_parse_amount_valid[  12.50  -expected4] PASSED [ 58%]
+tests/test_validators.py::test_parse_amount_valid[raw5-expected5] PASSED [ 59%]
+tests/test_validators.py::test_parse_amount_invalid[0] PASSED            [ 60%]
+tests/test_validators.py::test_parse_amount_invalid[0.00] PASSED         [ 60%]
+tests/test_validators.py::test_parse_amount_invalid[-5.00] PASSED        [ 61%]
+tests/test_validators.py::test_parse_amount_invalid[12.345] PASSED       [ 62%]
+tests/test_validators.py::test_parse_amount_invalid[12.500] PASSED       [ 63%]
+tests/test_validators.py::test_parse_amount_invalid[NaN] PASSED          [ 64%]
+tests/test_validators.py::test_parse_amount_invalid[inf] PASSED          [ 65%]
+tests/test_validators.py::test_parse_amount_invalid[-inf] PASSED         [ 66%]
+tests/test_validators.py::test_parse_amount_invalid[1e2] PASSED          [ 67%]
+tests/test_validators.py::test_parse_amount_invalid[+10] PASSED          [ 68%]
+tests/test_validators.py::test_parse_amount_invalid[abc] PASSED          [ 69%]
+tests/test_validators.py::test_parse_amount_invalid[] PASSED             [ 70%]
+tests/test_validators.py::test_parse_amount_invalid[   ] PASSED          [ 71%]
+tests/test_validators.py::test_parse_amount_invalid[raw13] PASSED        [ 72%]
+tests/test_validators.py::test_parse_amount_invalid[raw14] PASSED        [ 73%]
+tests/test_validators.py::test_parse_amount_invalid[raw15] PASSED        [ 74%]
+tests/test_validators.py::test_parse_amount_invalid[raw16] PASSED        [ 75%]
+tests/test_validators.py::test_parse_amount_invalid[raw17] PASSED        [ 76%]
+tests/test_validators.py::test_parse_amount_rejects_float PASSED         [ 77%]
+tests/test_validators.py::test_normalize_category_valid[Food-food] PASSED [ 78%]
+tests/test_validators.py::test_normalize_category_valid[  Transport -transport] PASSED [ 79%]
+tests/test_validators.py::test_normalize_category_valid[FOOD-food] PASSED [ 80%]
+tests/test_validators.py::test_normalize_category_valid[rent-home-rent-home] PASSED [ 80%]
+tests/test_validators.py::test_normalize_category_invalid[] PASSED       [ 81%]
+tests/test_validators.py::test_normalize_category_invalid[   ] PASSED    [ 82%]
+tests/test_validators.py::test_normalize_category_invalid[\t\n] PASSED   [ 83%]
+tests/test_validators.py::test_normalize_description_valid_and_invalid PASSED [ 84%]
+tests/test_validators.py::test_validate_date_range PASSED                [ 85%]
+tests/test_validators.py::test_parse_warn_threshold_valid[80-expected0] PASSED [ 86%]
+tests/test_validators.py::test_parse_warn_threshold_valid[99.5-expected1] PASSED [ 87%]
+tests/test_validators.py::test_parse_warn_threshold_valid[100-expected2] PASSED [ 88%]
+tests/test_validators.py::test_parse_warn_threshold_valid[0.01-expected3] PASSED [ 89%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[0] PASSED    [ 90%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[-10] PASSED  [ 91%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[100.01] PASSED [ 92%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[150] PASSED  [ 93%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[abc] PASSED  [ 94%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[] PASSED     [ 95%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[99999999999999999999999999999] PASSED [ 96%]
+tests/test_validators.py::test_parse_amount_accepts_maximum PASSED       [ 97%]
+tests/test_validators.py::test_parse_amount_rejects_values_above_maximum[1000000000] PASSED [ 98%]
+tests/test_validators.py::test_parse_amount_rejects_values_above_maximum[99999999999999999999999999999] PASSED [ 99%]
+tests/test_validators.py::test_parse_amount_rejects_values_above_maximum[raw2] PASSED [100%]
+
+============================= 105 passed in 3.22s =============================
+[exit_code=0]
+
+=== v1.1.1 DOCKER - run by us on Windows, Docker 29.10.1, official python:3.12-slim image, 2026-12-12 18:18 ===
+$ docker run --rm --entrypoint pytest expense-tracker -v
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 105 items
+
+tests/test_cli_acceptance.py::test_ac01_ac02_ac04_end_to_end_flow PASSED [  0%]
+tests/test_cli_acceptance.py::test_ac03_reject_invalid_expense_input PASSED [  1%]
+tests/test_cli_acceptance.py::test_corrupted_storage_cli_exits_cleanly_with_code_1 PASSED [  2%]
+tests/test_cli_acceptance.py::test_cli_argument_error_exits_with_code_2 PASSED [  3%]
+tests/test_cli_acceptance.py::test_ac05_export_and_import_valid_csv PASSED [  4%]
+tests/test_cli_acceptance.py::test_ac06_reject_malformed_csv_atomically PASSED [  5%]
+tests/test_cli_acceptance.py::test_summary_warn_threshold_cli PASSED     [  6%]
+tests/test_cli_acceptance.py::test_ac09_huge_amount_is_rejected_without_traceback PASSED [  7%]
+tests/test_cli_acceptance.py::test_ac10_csv_with_unclosed_quote_is_rejected_atomically PASSED [  8%]
+tests/test_csv_serializer.py::test_export_and_parse_roundtrip_ignores_id PASSED [  9%]
+tests/test_csv_serializer.py::test_parse_missing_or_empty_file_raises PASSED [ 10%]
+tests/test_csv_serializer.py::test_parse_rejects_bad_headers PASSED      [ 11%]
+tests/test_csv_serializer.py::test_parse_reports_exact_failing_row_numbers_and_column_mismatches PASSED [ 12%]
+tests/test_csv_serializer.py::test_parse_rejects_unclosed_quote_instead_of_swallowing_rows PASSED [ 13%]
+tests/test_csv_serializer.py::test_parse_rejects_text_after_closing_quote PASSED [ 14%]
+tests/test_csv_serializer.py::test_parse_reports_oversized_field_without_traceback PASSED [ 15%]
+tests/test_csv_serializer.py::test_row_numbers_are_physical_line_numbers_with_blank_lines PASSED [ 16%]
+tests/test_csv_serializer.py::test_quoted_multiline_description_is_still_accepted PASSED [ 17%]
+tests/test_json_repository.py::test_creates_parent_directories_and_persists_across_reloads PASSED [ 18%]
+tests/test_json_repository.py::test_bulk_add_assigns_sequential_ids PASSED [ 19%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{not valid json] PASSED [ 20%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[[]] PASSED [ 20%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{"next_id": "one", "expenses": [], "budgets": {}}] PASSED [ 21%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{"next_id": 1, "expenses": "not-a-list", "budgets": {}}] PASSED [ 22%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[{"next_id": 1, "expenses": [], "budgets": []}] PASSED [ 23%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[bad_content5] PASSED [ 24%]
+tests/test_json_repository.py::test_corrupted_storage_raises_without_overwriting[amount-above-maximum] PASSED [ 25%]
+tests/test_json_repository.py::test_deeply_nested_json_is_reported_as_corrupted PASSED [ 26%]
+tests/test_service.py::test_add_and_list_sorted_by_date_then_id PASSED   [ 27%]
+tests/test_service.py::test_list_combined_filters PASSED                 [ 28%]
+tests/test_service.py::test_list_rejects_inverted_date_range PASSED      [ 29%]
+tests/test_service.py::test_set_budget_replaces_existing_and_summary_calculates_remaining PASSED [ 30%]
+tests/test_service.py::test_summary_empty_month PASSED                   [ 31%]
+tests/test_service.py::test_summary_with_warn_threshold_flags_categories PASSED [ 32%]
+tests/test_service.py::test_summary_stays_exact_at_maximum_amounts PASSED [ 33%]
+tests/test_validators.py::test_parse_date_valid[2026-03-15-expected0] PASSED [ 34%]
+tests/test_validators.py::test_parse_date_valid[2024-02-29-expected1] PASSED [ 35%]
+tests/test_validators.py::test_parse_date_valid[  2026-01-01  -expected2] PASSED [ 36%]
+tests/test_validators.py::test_parse_date_invalid[2026-02-30] PASSED     [ 37%]
+tests/test_validators.py::test_parse_date_invalid[2025-02-29] PASSED     [ 38%]
+tests/test_validators.py::test_parse_date_invalid[15-03-2026] PASSED     [ 39%]
+tests/test_validators.py::test_parse_date_invalid[2026/03/15] PASSED     [ 40%]
+tests/test_validators.py::test_parse_date_invalid[2026-3-5] PASSED       [ 40%]
+tests/test_validators.py::test_parse_date_invalid[] PASSED               [ 41%]
+tests/test_validators.py::test_parse_date_invalid[   ] PASSED            [ 42%]
+tests/test_validators.py::test_parse_date_invalid[not-a-date] PASSED     [ 43%]
+tests/test_validators.py::test_parse_month_valid[2026-03] PASSED         [ 44%]
+tests/test_validators.py::test_parse_month_valid[2026-12] PASSED         [ 45%]
+tests/test_validators.py::test_parse_month_valid[ 2026-01 ] PASSED       [ 46%]
+tests/test_validators.py::test_parse_month_invalid[2026-13] PASSED       [ 47%]
+tests/test_validators.py::test_parse_month_invalid[2026-00] PASSED       [ 48%]
+tests/test_validators.py::test_parse_month_invalid[2026-3] PASSED        [ 49%]
+tests/test_validators.py::test_parse_month_invalid[03-2026] PASSED       [ 50%]
+tests/test_validators.py::test_parse_month_invalid[2026/03] PASSED       [ 51%]
+tests/test_validators.py::test_parse_month_invalid[] PASSED              [ 52%]
+tests/test_validators.py::test_parse_month_invalid[   ] PASSED           [ 53%]
+tests/test_validators.py::test_parse_amount_valid[0.01-expected0] PASSED [ 54%]
+tests/test_validators.py::test_parse_amount_valid[15-expected1] PASSED   [ 55%]
+tests/test_validators.py::test_parse_amount_valid[42.5-expected2] PASSED [ 56%]
+tests/test_validators.py::test_parse_amount_valid[1200.99-expected3] PASSED [ 57%]
+tests/test_validators.py::test_parse_amount_valid[  12.50  -expected4] PASSED [ 58%]
+tests/test_validators.py::test_parse_amount_valid[raw5-expected5] PASSED [ 59%]
+tests/test_validators.py::test_parse_amount_invalid[0] PASSED            [ 60%]
+tests/test_validators.py::test_parse_amount_invalid[0.00] PASSED         [ 60%]
+tests/test_validators.py::test_parse_amount_invalid[-5.00] PASSED        [ 61%]
+tests/test_validators.py::test_parse_amount_invalid[12.345] PASSED       [ 62%]
+tests/test_validators.py::test_parse_amount_invalid[12.500] PASSED       [ 63%]
+tests/test_validators.py::test_parse_amount_invalid[NaN] PASSED          [ 64%]
+tests/test_validators.py::test_parse_amount_invalid[inf] PASSED          [ 65%]
+tests/test_validators.py::test_parse_amount_invalid[-inf] PASSED         [ 66%]
+tests/test_validators.py::test_parse_amount_invalid[1e2] PASSED          [ 67%]
+tests/test_validators.py::test_parse_amount_invalid[+10] PASSED          [ 68%]
+tests/test_validators.py::test_parse_amount_invalid[abc] PASSED          [ 69%]
+tests/test_validators.py::test_parse_amount_invalid[] PASSED             [ 70%]
+tests/test_validators.py::test_parse_amount_invalid[   ] PASSED          [ 71%]
+tests/test_validators.py::test_parse_amount_invalid[raw13] PASSED        [ 72%]
+tests/test_validators.py::test_parse_amount_invalid[raw14] PASSED        [ 73%]
+tests/test_validators.py::test_parse_amount_invalid[raw15] PASSED        [ 74%]
+tests/test_validators.py::test_parse_amount_invalid[raw16] PASSED        [ 75%]
+tests/test_validators.py::test_parse_amount_invalid[raw17] PASSED        [ 76%]
+tests/test_validators.py::test_parse_amount_rejects_float PASSED         [ 77%]
+tests/test_validators.py::test_normalize_category_valid[Food-food] PASSED [ 78%]
+tests/test_validators.py::test_normalize_category_valid[  Transport -transport] PASSED [ 79%]
+tests/test_validators.py::test_normalize_category_valid[FOOD-food] PASSED [ 80%]
+tests/test_validators.py::test_normalize_category_valid[rent-home-rent-home] PASSED [ 80%]
+tests/test_validators.py::test_normalize_category_invalid[] PASSED       [ 81%]
+tests/test_validators.py::test_normalize_category_invalid[   ] PASSED    [ 82%]
+tests/test_validators.py::test_normalize_category_invalid[\t\n] PASSED   [ 83%]
+tests/test_validators.py::test_normalize_description_valid_and_invalid PASSED [ 84%]
+tests/test_validators.py::test_validate_date_range PASSED                [ 85%]
+tests/test_validators.py::test_parse_warn_threshold_valid[80-expected0] PASSED [ 86%]
+tests/test_validators.py::test_parse_warn_threshold_valid[99.5-expected1] PASSED [ 87%]
+tests/test_validators.py::test_parse_warn_threshold_valid[100-expected2] PASSED [ 88%]
+tests/test_validators.py::test_parse_warn_threshold_valid[0.01-expected3] PASSED [ 89%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[0] PASSED    [ 90%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[-10] PASSED  [ 91%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[100.01] PASSED [ 92%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[150] PASSED  [ 93%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[abc] PASSED  [ 94%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[] PASSED     [ 95%]
+tests/test_validators.py::test_parse_warn_threshold_invalid[99999999999999999999999999999] PASSED [ 96%]
+tests/test_validators.py::test_parse_amount_accepts_maximum PASSED       [ 97%]
+tests/test_validators.py::test_parse_amount_rejects_values_above_maximum[1000000000] PASSED [ 98%]
+tests/test_validators.py::test_parse_amount_rejects_values_above_maximum[99999999999999999999999999999] PASSED [ 99%]
+tests/test_validators.py::test_parse_amount_rejects_values_above_maximum[raw2] PASSED [100%]
+
+============================= 105 passed in 6.18s ==============================
+[exit_code=0]
+
+
+=== EARLIER RUNS: v1.1.0, generated by the coding agent on 2026-12-11 (this file as of tag v1.1.0) ===
+
 === LOCAL PYTEST (.venv, v1.1.0) ===
 ============================= test session starts =============================
 platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Usuario\.gemini\antigravity\scratch\expense-tracker\.venv\Scripts\python.exe

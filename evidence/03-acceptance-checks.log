@@ -1,3 +1,184 @@
+=== v1.1.1 ACCEPTANCE EXAMPLES - run by us on Windows, Docker 29.10.1, 2026-12-12 18:18 ===
+Each command runs in a new container of the v1.1.1 image:
+  docker run --rm -v et_ev_ac:/data -v <temporary folder>:/work expense-tracker <arguments>
+Each "Expected" line is copied from requirements.md, section 4.
+
+>>> AC-01 Add expenses and list them
+Expected: exit code 0; list prints #2 (2026-03-05, transport, 20.00) before #1 (2026-03-10, food, 12.50).
+$ add --date 2026-03-10 --category " Food " --amount 12.50 --description "Campus lunch"
+Added expense #1: 2026-03-10 | food | 12.50 | Campus lunch
+[exit_code=0]
+
+$ add --date 2026-03-05 --category transport --amount 20 --description "Bus card"
+Added expense #2: 2026-03-05 | transport | 20.00 | Bus card
+[exit_code=0]
+
+$ list
+ID  DATE        CATEGORY   AMOUNT  DESCRIPTION
+--  ----------  ---------  ------  ------------
+ 2  2026-03-05  transport   20.00  Bus card
+ 1  2026-03-10  food        12.50  Campus lunch
+[exit_code=0]
+
+>>> AC-02 Set budgets and view the monthly summary
+Expected: exit code 0; food 12.50 / 100.00 / 87.50; transport 20.00 / 15.00 / -5.00; Total spent: 32.50.
+$ set-budget --month 2026-03 --category food --amount 100.00
+Set budget for 2026-03 / food: 100.00
+[exit_code=0]
+
+$ set-budget --month 2026-03 --category transport --amount 15.00
+Set budget for 2026-03 / transport: 15.00
+[exit_code=0]
+
+$ summary --month 2026-03
+Monthly Summary: 2026-03
+CATEGORY   SPENT  BUDGET  REMAINING
+---------  -----  ------  ---------
+food       12.50  100.00      87.50
+transport  20.00   15.00      -5.00
+Total spent: 32.50
+[exit_code=0]
+
+>>> AC-03 Reject invalid expense input
+Expected: exit code 1, a clear error on stderr, no record written.
+$ add --date 2026-02-30 --category food --amount -10 --description "Bad"
+Error: Invalid date '2026-02-30': not a valid calendar date.
+[exit_code=1]
+
+$ list   (still 2 expenses)
+ID  DATE        CATEGORY   AMOUNT  DESCRIPTION
+--  ----------  ---------  ------  ------------
+ 2  2026-03-05  transport   20.00  Bus card
+ 1  2026-03-10  food        12.50  Campus lunch
+[exit_code=0]
+
+>>> AC-04 Filter by category and date range
+Expected: exit code 0; only "Campus lunch" (2026-03-10, food, 12.50).
+$ list --category FOOD --from 2026-03-08 --to 2026-03-15
+ID  DATE        CATEGORY  AMOUNT  DESCRIPTION
+--  ----------  --------  ------  ------------
+ 1  2026-03-10  food       12.50  Campus lunch
+[exit_code=0]
+
+>>> AC-05 Export and import a valid CSV
+Expected: exit code 0; out.csv has the header id,date,category,amount,description and 2 rows; other.json gets both expenses.
+$ export --output /work/out.csv
+Exported 2 expense(s) to /work/out.csv
+[exit_code=0]
+
+(content of out.csv)
+id,date,category,amount,description
+2,2026-03-05,transport,20.00,Bus card
+1,2026-03-10,food,12.50,Campus lunch
+
+$ --data-file /data/other.json import --input /work/out.csv
+Imported 2 expense(s) from /work/out.csv
+[exit_code=0]
+
+$ --data-file /data/other.json list
+ID  DATE        CATEGORY   AMOUNT  DESCRIPTION
+--  ----------  ---------  ------  ------------
+ 1  2026-03-05  transport   20.00  Bus card
+ 2  2026-03-10  food        12.50  Campus lunch
+[exit_code=0]
+
+>>> AC-06 Reject a CSV with an invalid row, atomically
+Expected: exit code 1, an error that refers to row 3, and neither row saved.
+(content of bad.csv)
+date,category,amount,description
+2026-03-12,food,9.50,Valid row
+2026-03-99,food,-3.00,Invalid row
+
+$ import --input /work/bad.csv
+Error: CSV import aborted; no records were saved:
+  - Row 3: Invalid date '2026-03-99': not a valid calendar date.; Invalid amount '-3.00': must be a positive decimal with up to 2 decimal places.
+[exit_code=1]
+
+$ list   (still 2 expenses: neither row was saved)
+ID  DATE        CATEGORY   AMOUNT  DESCRIPTION
+--  ----------  ---------  ------  ------------
+ 2  2026-03-05  transport   20.00  Bus card
+ 1  2026-03-10  food        12.50  Campus lunch
+[exit_code=0]
+
+>>> AC-08 Budget alert threshold (REQ-13)
+Expected: exit code 0; STATUS column with food WARNING (85.00 of 100.00) and transport EXCEEDED; --warn-threshold 150 exits with code 1.
+$ add --date 2026-03-20 --category food --amount 72.50 --description "Groceries"
+Added expense #3: 2026-03-20 | food | 72.50 | Groceries
+[exit_code=0]
+
+$ summary --month 2026-03 --warn-threshold 80
+Monthly Summary: 2026-03
+CATEGORY   SPENT  BUDGET  REMAINING  STATUS  
+---------  -----  ------  ---------  --------
+food       85.00  100.00      15.00  WARNING 
+transport  20.00   15.00      -5.00  EXCEEDED
+Total spent: 105.00
+[exit_code=0]
+
+$ summary --month 2026-03 --warn-threshold 150
+Error: Invalid warn-threshold '150': must be between 0.01 and 100.
+[exit_code=1]
+
+>>> AC-09 Reject an amount above the maximum without a traceback
+Expected: exit code 1; stderr says the amount must not exceed 999999999.99; no traceback; no record written.
+$ add --date 2026-03-10 --category food --amount 99999999999999999999999999999 --description "Typo"
+Error: Invalid amount '99999999999999999999999999999': must not exceed 999999999.99.
+[exit_code=1]
+
+>>> AC-10 Reject malformed CSV syntax atomically
+Expected: exit code 1; stderr reports malformed CSV near line 2; no rows saved.
+(content of unclosed.csv)
+date,category,amount,description
+2026-03-01,food,1.00,"Lunch
+2026-03-02,food,2.00,Dinner
+
+$ import --input /work/unclosed.csv
+Error: CSV import aborted; no records were saved: malformed CSV in '/work/unclosed.csv' near line 2: unexpected end of data.
+[exit_code=1]
+
+$ list   (still the 3 earlier expenses)
+ID  DATE        CATEGORY   AMOUNT  DESCRIPTION
+--  ----------  ---------  ------  ------------
+ 2  2026-03-05  transport   20.00  Bus card
+ 1  2026-03-10  food        12.50  Campus lunch
+ 3  2026-03-20  food        72.50  Groceries
+[exit_code=0]
+
+>>> AC-10 before and after the fix, with the file used in the presentation
+Same command against an image built from tag v1.1.0 (expense-tracker:1.1.0) and against v1.1.1, each with an empty volume.
+The file is created as in the presentation script: here-string | Set-Content -Encoding utf8 (UTF-8 with BOM, CRLF).
+(content of unclosed-demo.csv)
+date,category,amount,description
+2026-03-01,food,1.00,"Lunch
+2026-03-02,food,2.00,Dinner
+2026-03-03,food,3.00,Snack
+
+--- v1.1.0 (before the fix)
+$ docker run --rm -v et_ev_old:/data -v <temporary folder>:/work expense-tracker:1.1.0 import --input /work/unclosed-demo.csv
+Imported 1 expense(s) from /work/unclosed-demo.csv
+[exit_code=0]
+
+$ docker run --rm -v et_ev_old:/data expense-tracker:1.1.0 list
+ID  DATE        CATEGORY  AMOUNT  DESCRIPTION
+--  ----------  --------  ------  --------------------------------------------------------------
+ 1  2026-03-01  food        1.00  Lunch
+2026-03-02,food,2.00,Dinner
+2026-03-03,food,3.00,Snack
+[exit_code=0]
+
+--- v1.1.1 (after the fix)
+$ docker run --rm -v et_ev_new:/data -v <temporary folder>:/work expense-tracker import --input /work/unclosed-demo.csv
+Error: CSV import aborted; no records were saved: malformed CSV in '/work/unclosed-demo.csv' near line 2: unexpected end of data.
+[exit_code=1]
+
+$ docker run --rm -v et_ev_new:/data expense-tracker list
+No expenses found.
+[exit_code=0]
+
+
+=== EARLIER LOG: v1.1.0, generated by the coding agent with subprocess.run on 2026-12-11 (this file as of tag v1.1.0). Not a manual check: see 08-agent-session.md ===
+
 >>> AC-01 (1/3) Add food expense
 $ python -m expense_tracker add --date 2026-03-10 --category  Food  --amount 12.50 --description Campus lunch
 Added expense #1: 2026-03-10 | food | 12.50 | Campus lunch
